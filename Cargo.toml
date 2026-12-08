@@ -9,7 +9,8 @@ readme = "README.md"
 repository = "https://github.com/riseno/laravel-pdf-merger"
 keywords = ["laravel", "pdf", "merge", "lopdf"]
 categories = ["web-programming"]
-publish = false
+# Git already leaves it out. This keeps it out when packaging outside git too.
+exclude = [".env"]
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false }

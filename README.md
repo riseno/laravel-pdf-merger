@@ -2,10 +2,10 @@
 
 PDF merging for [Laravel Rust](https://laravel.com/rust), the counterpart of [webklex/laravel-pdfmerger](https://github.com/Webklex/laravel-pdfmerger) for PHP. It merges PDFs from any [storage disk](https://laravel.com/rust/docs/filesystem), from [uploaded files](https://laravel.com/rust/docs/requests#files), and from bytes, such as a PDF your application generated, then saves the result to a disk or sends it as a download or an inline response. The merge runs in pure Rust with [lopdf](https://crates.io/crates/lopdf), with no system binaries, on Tokio's blocking pool so it doesn't hold up other requests.
 
-Requires Rust 1.99 or newer and `laravel-rust` 0.2.0. The crate isn't on crates.io yet, so add it from git:
+Requires Rust 1.99 or newer and `laravel-rust` 0.2.0:
 
 ```toml
-laravel-pdf-merger = { git = "https://github.com/riseno/laravel-pdf-merger" }
+laravel-pdf-merger = "0.1"
 ```
 
 There's no provider to register.
