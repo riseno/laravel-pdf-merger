@@ -1,6 +1,6 @@
 [package]
 name = "laravel-pdf-merger"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Merges PDF files from storage disks, uploads and bytes in Laravel Rust."
@@ -13,7 +13,7 @@ categories = ["web-programming"]
 exclude = [".env"]
 
 [dependencies]
-laravel = { package = "laravel-rust", version = "=0.2.0", default-features = false }
+laravel = { package = "laravel-rust", version = "=0.3.0", default-features = false }
 # Without `chrono-clock` and `rayon`: the crate reads no dates, and loads each PDF on one thread.
 lopdf = { version = "0.48", default-features = false }
 # Already in laravel-rust's dependency tree.

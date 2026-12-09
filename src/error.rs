@@ -17,7 +17,7 @@ pub enum PdfMergeError {
 
     /// The input is encrypted, with a password or with only permissions. This version doesn't
     /// merge encrypted PDFs.
-    #[error("input {input} is an encrypted PDF, which laravel-pdf-merger 0.1 doesn't merge")]
+    #[error("input {input} is an encrypted PDF, which laravel-pdf-merger 0.2 doesn't merge")]
     #[status(422)]
     Encrypted { input: usize },
 

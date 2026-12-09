@@ -2,11 +2,13 @@
 
 PDF merging for [Laravel Rust](https://laravel.com/rust), the counterpart of [webklex/laravel-pdfmerger](https://github.com/Webklex/laravel-pdfmerger) for PHP. It merges PDFs from any [storage disk](https://laravel.com/rust/docs/filesystem), from [uploaded files](https://laravel.com/rust/docs/requests#files), and from bytes, such as a PDF your application generated, then saves the result to a disk or sends it as a download or an inline response. The merge runs in pure Rust with [lopdf](https://crates.io/crates/lopdf), with no system binaries, on Tokio's blocking pool so it doesn't hold up other requests.
 
-Requires Rust 1.99 or newer and `laravel-rust` 0.2.0:
+Requires Rust 1.99 or newer and `laravel-rust` 0.3.0:
 
 ```toml
-laravel-pdf-merger = "0.1"
+laravel-pdf-merger = "0.2"
 ```
+
+For `laravel-rust` 0.2, use `laravel-pdf-merger = "0.1"`.
 
 There's no provider to register.
 
@@ -111,7 +113,7 @@ A disk that isn't configured, an invalid path or a failed read fails with Larave
 ## Limits
 
 - Everything happens in memory: each input, lopdf's parsed copy of it, and the merged PDF. A merge needs a few times its inputs' size in RAM, so it suits invoices, statements and reports, not scans of hundreds of megabytes. A file read from a disk may be up to 128 MiB, and uploads are capped by Laravel's [`LimitUploads`](https://laravel.com/rust/docs/middleware#body-size), 16 MB by default.
-- Encrypted and password-protected PDFs aren't supported in 0.1, including those that open without a password but restrict printing or copying.
+- Encrypted and password-protected PDFs aren't supported in 0.2, including those that open without a password but restrict printing or copying.
 - Outlines (bookmarks), form fields (`AcroForm`), named destinations, attachments, tagged-PDF structure and other entries of the inputs' catalogs aren't carried over. A link to a page that isn't in the merged PDF goes nowhere.
 - Each page keeps its own size and orientation. There's no option to rotate or scale pages yet.
 
