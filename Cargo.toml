@@ -7,6 +7,7 @@ description = "Merges PDF files from storage disks, uploads and bytes in Laravel
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/riseno/laravel-pdf-merger"
+homepage = "https://packages.atomesh.io/packages/laravel-pdf-merger"
 keywords = ["laravel", "pdf", "merge", "lopdf"]
 categories = ["web-programming"]
 # Git already leaves it out. This keeps it out when packaging outside git too.
