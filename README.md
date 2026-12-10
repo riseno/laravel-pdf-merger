@@ -1,18 +1,66 @@
 # laravel-pdf-merger
 
-PDF merging for [Laravel Rust](https://laravel.com/rust), the counterpart of [webklex/laravel-pdfmerger](https://github.com/Webklex/laravel-pdfmerger) for PHP. It merges PDFs from any [storage disk](https://laravel.com/rust/docs/filesystem), from [uploaded files](https://laravel.com/rust/docs/requests#files), and from bytes, such as a PDF your application generated, then saves the result to a disk or sends it as a download or an inline response. The merge runs in pure Rust with [lopdf](https://crates.io/crates/lopdf), with no system binaries, on Tokio's blocking pool so it doesn't hold up other requests.
+Merges PDF files from storage disks, uploads and bytes in [Laravel Rust](https://laravel.com/rust).
 
-Requires Rust 1.99 or newer and `laravel-rust` 0.3.0:
+## Why
+
+- It's the counterpart of [webklex/laravel-pdfmerger](https://github.com/Webklex/laravel-pdfmerger) for PHP: it reads PDFs from Laravel's disks and uploads, and answers with Laravel's own responses.
+- It's pure Rust, with [lopdf](https://crates.io/crates/lopdf), so there are no system binaries to install.
+- The merge runs on Tokio's blocking pool, so it doesn't hold up other requests.
+
+## Requirements
+
+Rust 1.99 or newer and `laravel-rust` 0.3.0. For `laravel-rust` 0.2, use `laravel-pdf-merger = "0.1"`.
+
+## Install
 
 ```toml
 laravel-pdf-merger = "0.2"
 ```
 
-For `laravel-rust` 0.2, use `laravel-pdf-merger = "0.1"`.
-
 There's no provider to register.
 
-## Merging
+## At a glance
+
+```rust
+use laravel_pdf_merger::{PdfMergeError, PdfMerger};
+
+// Inputs, merged in the order they're added.
+let merged = PdfMerger::new()
+    .add_disk("invoices", "2026/12/a.pdf") // a file on any storage disk
+    .pages("1-3,5,8-")                     // only these pages of the input added last
+    .add_upload(file)                      // an UploadedFile
+    .odd()                                 // or .even()
+    .add_bytes(cover_letter_pdf())         // a PDF in memory
+    .merge()
+    .await?;
+
+// The merged PDF.
+merged.save("s3", "statements/2026-12.pdf").await?;
+merged.download("Statement December 2026.pdf") // a Download, as an attachment
+merged.inline("Statement December 2026.pdf")   // a Response that shows it in the browser
+merged.bytes()                                 // or into_bytes()
+
+// The crate's errors, inside the laravel::Error that `merge` returns.
+if let Some(PdfMergeError::PageOutOfRange { page, .. }) = error.downcast_ref() { /* ... */ }
+```
+
+Every method, page range rule and error is in [docs/api.md](docs/api.md), and on [docs.rs](https://docs.rs/laravel-pdf-merger).
+
+## Contents
+
+- [Merging PDFs](#merging-pdfs)
+- [Merging uploads](#merging-uploads)
+- [Picking pages](#picking-pages)
+- [Saving and sending the result](#saving-and-sending-the-result)
+- [Handling errors](#handling-errors)
+- [Limits](#limits)
+- [Testing the crate](#testing-the-crate)
+- [License](#license)
+
+## Merging PDFs
+
+Add each PDF in the order its pages should come, then await `merge`:
 
 ```rust
 use laravel::http::Download;
@@ -26,21 +74,17 @@ async fn statement() -> laravel::Result<Download> {
         .merge()
         .await?;
 
-    merged.save("s3", "statements/2026-12.pdf").await?;
-
     Ok(merged.download("Statement December 2026.pdf"))
 }
 ```
 
-The pages are merged in the order the inputs are added:
+- `add_disk(disk, path)` takes a file on any configured disk, such as `local`, `public`, `s3` or one of your own. Faked disks work too. The file is read when the merge runs.
+- `add_upload(file)` takes an `UploadedFile`.
+- `add_bytes(bytes)` takes a PDF in memory, such as one your application generated, as a `Vec<u8>`, `Bytes` or `&'static [u8]`.
 
-| Method | Adds |
-| --- | --- |
-| `add_disk(disk, path)` | The file at `path` on any configured disk, such as `local`, `public`, `s3` or one of your own. Faked disks work too |
-| `add_upload(file)` | An `UploadedFile`, such as a field of a [validated form](https://laravel.com/rust/docs/validation#files) |
-| `add_bytes(bytes)` | A PDF in memory, as a `Vec<u8>`, `Bytes`, or `&'static [u8]` |
+## Merging uploads
 
-A form that takes several PDFs adds them in the order the user chose them:
+A form that takes several PDFs merges them in the order the user chose them:
 
 ```rust
 use laravel::http::{Download, UploadedFile};
@@ -66,60 +110,68 @@ pub async fn merge(Valid(form): Valid<MergeForm>) -> laravel::Result<Download> {
 }
 ```
 
-## Pages
+## Picking pages
 
-Every page of an input is merged unless you pick some. These methods apply to the input added last:
+Every page of an input is merged unless you pick some. `pages`, `odd` and `even` apply to the input added last:
 
-| Method | Merges |
-| --- | --- |
-| `pages("4")` | Page 4 |
-| `pages("1-3,5,8-")` | Pages 1 to 3, 5, and 8 to the last page, in that order. A page may be listed twice |
-| `odd()`, `even()` | The odd or even pages, of all pages or of those `pages` picks |
+```rust
+let merged = PdfMerger::new()
+    .add_disk("invoices", "2026/12/a.pdf")
+    .pages("1-3,5,8-")
+    .add_disk("invoices", "2026/12/b.pdf")
+    .even()
+    .merge()
+    .await?;
+```
 
-Pages count from 1. A range that names a page past the last fails with `PdfMergeError::PageOutOfRange`, and one that isn't a range, such as `0`, `3-1` or `a`, with `PdfMergeError::InvalidPageRange`.
+- `pages("1-3,5,8-")` merges pages 1 to 3, 5, and 8 to the last page, in that order. Pages count from 1, and a page may be listed twice.
+- `odd()` and `even()` keep the odd or even pages, of all pages or of those `pages` picks.
+- A page past the last fails with `PageOutOfRange`, and a range such as `0`, `3-1` or `a` with `InvalidPageRange`. Calling one of the three before adding an input panics.
 
-## The merged PDF
+## Saving and sending the result
 
-`merge` returns a `MergedPdf`:
+`merge` returns a `MergedPdf`, which you save to a disk, return as a response, or read as bytes:
 
-| Method | Gives |
-| --- | --- |
-| `bytes()`, `into_bytes()` | The PDF's bytes |
-| `save(disk, path)` | Writes the PDF to a disk, replacing any file there |
-| `download(name)` | A `Download` response, `Content-Disposition: attachment` |
-| `inline(name)` | A `Response` that shows the PDF in the browser, `Content-Disposition: inline` |
+```rust
+merged.save("s3", "statements/2026-12.pdf").await?;
 
-Both responses send `Content-Type: application/pdf`. The file name goes through Laravel's own `Content-Disposition` encoding, as `Download` and `storage::download` do: quotes, slashes and control characters can't escape the header, and a name such as `Résumé.pdf` keeps its accents in `filename*`.
+Ok(merged.inline("Statement December 2026.pdf"))
+```
 
-## The merge
+- `save(disk, path)` replaces any file at the path.
+- `download(name)` is a `Download`, with `Content-Disposition: attachment`. `inline(name)` is a `Response` that shows the PDF in the browser, with `Content-Disposition: inline`. Both send `Content-Type: application/pdf`.
+- The name goes through Laravel's own `Content-Disposition` encoding, so quotes, slashes and control characters can't escape the header, and `Résumé.pdf` keeps its accents in `filename*`.
+- `bytes()` borrows the PDF's bytes, and `into_bytes()` returns them without copying.
 
-Each input's objects are renumbered past the previous input's, and the pages it picks move under one new page tree, with the page count and each page's parent set. A page keeps its fonts, images and other resources, and the resources, size and rotation it inherited from its old page tree are copied onto it. The merged PDF has a new catalog and no outlines: the inputs' bookmarks would point at pages that may not be in it. Whatever only the inputs' catalogs or unpicked pages used is left out.
+## Handling errors
 
-## Errors
+`merge` returns a `laravel::Result`, so a handler returns its error with `?`, and the crate's own errors come back with `downcast_ref`:
 
-`merge` returns a `laravel::Result`, so a handler can return its error with `?`. The crate's own errors are a `PdfMergeError`, which `error.downcast_ref::<PdfMergeError>()` gets back. `input` is the input's position, from 0:
+```rust
+use laravel_pdf_merger::PdfMergeError;
 
-| Error | When | Status |
-| --- | --- | --- |
-| `NotPdf { input, reason }` | The input isn't a PDF, or is too damaged to read | `422` |
-| `Encrypted { input }` | The input is encrypted, with a password or with only permissions | `422` |
-| `InvalidPageRange { input, range }` | The range isn't one such as `1-3,5,8-` | `422` |
-| `PageOutOfRange { input, page, pages }` | The range names a page past the last | `422` |
-| `NoPages` | There are no inputs, or no pages were picked | `422` |
-| `MissingFile { disk, path }` | The disk has no file at the path | `500`, as Laravel's `storage::NotFound` |
+if let Some(PdfMergeError::PageOutOfRange { input, page, pages }) = error.downcast_ref() {
+    // `input` is the input's position, from 0.
+}
+```
 
-A disk that isn't configured, an invalid path or a failed read fails with Laravel's own storage error.
+- An input that isn't a PDF, is encrypted, or doesn't have the pages its range names fails with a `422`, and so does a merge with no pages.
+- A file missing from its disk fails with `MissingFile`, a `500`, as Laravel's `storage::NotFound` does.
+- A disk that isn't configured, an invalid path, a file over the [size limit](#limits) or a failed read fails with Laravel's own storage error.
+
+The [errors table](docs/api.md#errors) lists every variant, its fields and its message.
 
 ## Limits
 
-- Everything happens in memory: each input, lopdf's parsed copy of it, and the merged PDF. A merge needs a few times its inputs' size in RAM, so it suits invoices, statements and reports, not scans of hundreds of megabytes. A file read from a disk may be up to 128 MiB, and uploads are capped by Laravel's [`LimitUploads`](https://laravel.com/rust/docs/middleware#body-size), 16 MB by default.
-- Encrypted and password-protected PDFs aren't supported in 0.2, including those that open without a password but restrict printing or copying.
-- Outlines (bookmarks), form fields (`AcroForm`), named destinations, attachments, tagged-PDF structure and other entries of the inputs' catalogs aren't carried over. A link to a page that isn't in the merged PDF goes nowhere.
-- Each page keeps its own size and orientation. There's no option to rotate or scale pages yet.
+- **Memory.** Each input, lopdf's parsed copy of it and the merged PDF are all in memory, so a merge needs a few times its inputs' size in RAM. It suits invoices, statements and reports, not scans of hundreds of megabytes. A file on a disk may be up to 128 MiB, and uploads are capped by Laravel's [`LimitUploads`](https://laravel.com/rust/docs/middleware#body-size), 16 MB by default.
+- **Not supported yet:**
+  - encrypted PDFs, including those that open without a password but restrict printing or copying;
+  - carrying over outlines (bookmarks), form fields (`AcroForm`), named destinations, attachments, tagged-PDF structure and the inputs' other catalog entries. A link to a page that isn't in the merged PDF goes nowhere;
+  - rotating or scaling pages. Each page keeps its own size and orientation.
 
-## Testing
+## Testing the crate
 
-The unit tests sit next to the code they test: page ranges, the builder, the responses' headers, and the merge itself, on PDFs that lopdf generates with distinct text on each page so the page order can be checked. They cover three files merged in order, ranges including an open-ended `8-`, odd and even pages, a range past the last page, input that isn't a PDF, encrypted input, and a merged page tree that parses back with lopdf with each page's own or inherited size and fonts. `tests/merger.rs` runs inside an application: it merges files on a fake disk and saves to another, fails on a missing file, and posts two uploads through Laravel's test client to get the merged download, and a damaged one to get a `422`.
+The unit tests sit next to the code they test, and run on PDFs that lopdf generates with distinct text on each page, so the page order can be checked. `tests/merger.rs` merges inside an application: files on fake disks, a missing file, and uploads posted through Laravel's test client.
 
 ## License
 
