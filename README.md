@@ -10,12 +10,12 @@ Merges PDF files from storage disks, uploads and bytes in [Laravel Rust](https:/
 
 ## Requirements
 
-Rust 1.99 or newer and `laravel-rust` 0.4.0. For `laravel-rust` 0.3, use `laravel-pdf-merger = "0.2"`; for 0.2, use `"0.1"`.
+Rust 1.99 or newer and `laravel-rust` 0.5.0. For `laravel-rust` 0.4, use `laravel-pdf-merger = "0.3"`; for 0.3, use `"0.2"`; for 0.2, use `"0.1"`.
 
 ## Install
 
 ```toml
-laravel-pdf-merger = "0.3"
+laravel-pdf-merger = "0.4"
 ```
 
 There's no provider to register.
